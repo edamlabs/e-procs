@@ -48,12 +48,12 @@ run: ## run the binary: make run -- <args>
 install-bin: ## install the binary into ~/.cargo/bin from this checkout
 	@cargo install --locked --path .
 
-fold: ## fold .changelog.d fragments into CHANGELOG.md under the Cargo.toml version (in the version-bump PR)
-	@v=$$(cargo pkgid | sed 's/.*[#@]//'); frags=$$(ls .changelog.d/*.md | grep -v README.md); \
+fold: ## fold .ergon/changelog fragments into CHANGELOG.md under the Cargo.toml version (in the version-bump PR)
+	@v=$$(cargo pkgid | sed 's/.*[#@]//'); frags=$$(ls .ergon/changelog/*.md 2>/dev/null); \
 	[ -n "$$frags" ] || { echo "no fragments to fold" >&2; exit 1; }; \
 	{ printf '# Changelog\n\n## [%s] - %s\n\n' "$$v" "$$(date +%F)"; cat $$frags; printf '\n'; \
 	  [ -f CHANGELOG.md ] && sed '1{/^# Changelog$$/d}' CHANGELOG.md | sed '1{/^$$/d}'; } > CHANGELOG.md.new; \
-	mv CHANGELOG.md.new CHANGELOG.md; git rm -q $$frags; git add CHANGELOG.md; \
+	mv CHANGELOG.md.new CHANGELOG.md; rm -f $$frags; git add CHANGELOG.md; \
 	echo "folded into $$v: commit with CHANGELOG_FOLD=1"
 
 release: ## tag v<Cargo.toml version> on a clean main equal to origin: CI builds the GitHub Release and publishes the crate
