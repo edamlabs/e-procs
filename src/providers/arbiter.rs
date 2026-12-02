@@ -113,6 +113,17 @@ mod tests {
         }
     }
 
+    /// A real state.json written by e-arbiter 0.1.3: the daemon's own output is the contract.
+    const LIVE: &str = include_str!("../../tests/fixtures/arbiter_state_live.json");
+
+    #[test]
+    fn test_parse_live_daemon_output() {
+        let s = live(LIVE);
+        assert!(!s.tenants.is_empty());
+        assert!(s.plan.iter().all(|p| p.at.is_none()));
+        assert!(s.recent.iter().all(|r| r.at.is_some()));
+    }
+
     #[test]
     fn test_parse_fixture_reads_every_section_and_ignores_unknown_fields() {
         let s = live(FIXTURE);

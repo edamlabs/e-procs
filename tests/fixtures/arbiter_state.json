@@ -20,7 +20,7 @@
      "yields": null, "needs": ["whisper", "comfy"], "measured": 0, "kv_charged": 0, "kv_limit": null,
      "expires_at": 1764688210.0}
   ],
-  "plan": [{"kind": "set_limit", "tenant": "vllm", "detail": "limit=1.9GiB"}],
+  "plan": [{"kind": "set_limit", "tenant": "vllm", "detail": "limit=1.9GiB", "at": null}],
   "recent": [
     {"at": 1764680990.1, "kind": "sleep", "tenant": "comfy", "detail": ""},
     {"at": 1764680995.0, "kind": "wake", "tenant": "whisper", "detail": "session 5m"}

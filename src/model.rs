@@ -227,11 +227,11 @@ pub struct Tenant {
     pub expires_at: Option<f64>,
 }
 
-/// A planned action (`plan`) or one already taken (`recent`, with its `at`).
+/// A planned action (`plan`, `at` null) or one already taken (`recent`, with its `at`).
 #[derive(Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct Step {
-    pub at: f64,
+    pub at: Option<f64>,
     pub kind: StepKind,
     pub tenant: String,
     pub detail: String,
