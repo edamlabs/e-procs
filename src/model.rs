@@ -122,6 +122,18 @@ pub enum TenantKind {
 }
 
 impl TenantKind {
+    /// Display order of the tenant table: elastic, burst, resident, exclusive, unknown.
+    #[must_use]
+    pub const fn rank(self) -> u8 {
+        match self {
+            Self::Elastic => 0,
+            Self::Burst => 1,
+            Self::Resident => 2,
+            Self::Exclusive => 3,
+            Self::Unknown => 4,
+        }
+    }
+
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {

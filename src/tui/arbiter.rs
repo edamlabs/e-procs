@@ -39,7 +39,8 @@ pub fn cells(total: u64, parts: &[u64], width: usize) -> Vec<usize> {
     out
 }
 
-/// `mm:ss` left until a session expires; `—` with none, `00:00` once it has.
+/// Time left until a session expires: `mm:ss` under an hour, `Hh MMm` under 100 h, `>99h` beyond; `—` with
+/// none, `00:00` once expired.
 #[must_use]
 pub fn left(expires_at: Option<f64>, now: f64) -> String {
     expires_at.map_or_else(
@@ -47,7 +48,11 @@ pub fn left(expires_at: Option<f64>, now: f64) -> String {
         |at| {
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             let secs = (at - now).max(0.0) as u64;
-            format!("{:02}:{:02}", secs / 60, secs % 60)
+            match secs {
+                s if s < 3600 => format!("{:02}:{:02}", s / 60, s % 60),
+                s if s < 100 * 3600 => format!("{}h {:02}m", s / 3600, s % 3600 / 60),
+                _ => ">99h".to_owned(),
+            }
         },
     )
 }
@@ -95,7 +100,9 @@ fn kv(t: &Tenant) -> String {
 
 /// One card: its bar (tenants by kind, foreign, margin, free) and a legend with the figures.
 fn card(d: &Device, tenants: &[Tenant], width: usize) -> [Line<'static>; 2] {
-    let mine: Vec<&Tenant> = tenants.iter().filter(|t| t.gpu == d.index).collect();
+    let mut mine: Vec<&Tenant> = tenants.iter().filter(|t| t.gpu == d.index).collect();
+    // Biggest holder first: the bar and the legend read in the same order, and a cut line loses the smallest.
+    mine.sort_by_key(|t| std::cmp::Reverse(t.measured));
     let parts: Vec<u64> = mine.iter().map(|t| t.measured).chain([d.foreign, d.margin]).collect();
     let label = format!("GPU{} ", d.index);
     let wide = width.saturating_sub(label.len());
@@ -120,6 +127,19 @@ fn card(d: &Device, tenants: &[Tenant], width: usize) -> [Line<'static>; 2] {
         Span::raw(" ".repeat(label.len())),
         Span::raw(format!("{} · ", bytes(d.total))).bold(),
     ];
+    legend.extend(
+        mine.iter()
+            .enumerate()
+            .filter(|(_, t)| t.measured > 0)
+            .flat_map(|(i, t)| {
+                [
+                    Span::styled(format!("{} ", t.name), Style::new().fg(tint(t.kind))),
+                    Span::raw(format!("{} ", bytes(t.measured))).dim(),
+                    Span::raw(glyph(i)).fg(tint(t.kind)),
+                    Span::raw("  "),
+                ]
+            }),
+    );
     legend.push(Span::styled(
         format!("foreign {}  ", bytes(d.foreign)),
         Style::new().fg(Color::Gray),
@@ -129,15 +149,6 @@ fn card(d: &Device, tenants: &[Tenant], width: usize) -> [Line<'static>; 2] {
         Style::new().fg(Color::Red),
     ));
     legend.push(Span::raw(format!("free {}  ", bytes(d.total.saturating_sub(used)))).dim());
-    // Tenants last: on a narrow terminal the line cuts there and the card's own figures survive.
-    legend.extend(mine.iter().enumerate().flat_map(|(i, t)| {
-        [
-            Span::styled(format!("{} ", t.name), Style::new().fg(tint(t.kind))),
-            Span::raw(format!("{} ", bytes(t.measured))).dim(),
-            Span::raw(glyph(i)).fg(tint(t.kind)),
-            Span::raw("  "),
-        ]
-    }));
     [Line::from(spans), Line::from(legend)]
 }
 
@@ -303,7 +314,12 @@ mod tests {
         assert_eq!(left(None, NOW), "—");
         assert_eq!(left(Some(NOW + 300.0), NOW), "05:00");
         assert_eq!(left(Some(NOW + 59.9), NOW), "00:59");
-        assert_eq!(left(Some(NOW + 6000.0), NOW), "100:00");
+        assert_eq!(left(Some(NOW + 3599.9), NOW), "59:59");
+        assert_eq!(left(Some(NOW + 3600.0), NOW), "1h 00m");
+        assert_eq!(left(Some(NOW + 6000.0), NOW), "1h 40m");
+        assert_eq!(left(Some(NOW + 100.0 * 3600.0 - 1.0), NOW), "99h 59m");
+        assert_eq!(left(Some(NOW + 100.0 * 3600.0), NOW), ">99h");
+        assert_eq!(left(Some(NOW + 525_933.0 * 60.0), NOW), ">99h");
         assert_eq!(left(Some(NOW - 5.0), NOW), "00:00");
     }
 
@@ -380,6 +396,7 @@ mod tests {
             "vllm",
             "elastic",
             "05:00",
+            "2h 00m",
             "95.4M/1.9G",
             "set_limit vllm limit=1.9GiB",
             "19s sleep comfy",

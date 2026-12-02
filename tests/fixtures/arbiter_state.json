@@ -18,7 +18,7 @@
      "expires_at": 1764681310.0},
     {"name": "llama", "kind": "exclusive", "gpu": 1, "phase": "stopped", "request": 10000000000, "priority": 3,
      "yields": null, "needs": ["whisper", "comfy"], "measured": 0, "kv_charged": 0, "kv_limit": null,
-     "expires_at": null}
+     "expires_at": 1764688210.0}
   ],
   "plan": [{"kind": "set_limit", "tenant": "vllm", "detail": "limit=1.9GiB"}],
   "recent": [

@@ -75,9 +75,19 @@ impl ArbiterDriver {
             )),
             Ok(_) => serde_json::from_str::<ArbiterState>(text).map_or_else(
                 |e| Reading::Broken(format!("state.json: {e}")),
-                |state| Reading::Live {
-                    state: Box::new(state),
-                    seen,
+                |mut state| {
+                    // The table's order is the state's: the selection indexes it.
+                    state.tenants.sort_by(|a, b| {
+                        (a.kind.rank(), std::cmp::Reverse(a.measured), &a.name).cmp(&(
+                            b.kind.rank(),
+                            std::cmp::Reverse(b.measured),
+                            &b.name,
+                        ))
+                    });
+                    Reading::Live {
+                        state: Box::new(state),
+                        seen,
+                    }
                 },
             ),
         }
@@ -112,10 +122,22 @@ mod tests {
         assert_eq!(s.tenants.len(), 4);
         assert_eq!(s.tenants[0].kind, TenantKind::Elastic);
         assert_eq!(s.tenants[0].yields.as_deref(), Some("kvcached"));
-        assert_eq!(s.tenants[1].phase, Phase::Asleep);
+        assert_eq!(s.tenants[2].phase, Phase::Asleep);
         assert_eq!(s.tenants[3].needs, ["whisper", "comfy"]);
         assert_eq!(s.plan[0].kind, StepKind::SetLimit);
         assert_eq!(s.recent.len(), 2);
+    }
+
+    #[test]
+    fn test_parse_orders_tenants_by_kind_then_measured_then_name() {
+        let s = live(
+            r#"{"version":1,"tenants":[
+            {"name":"b","kind":"resident","measured":5},{"name":"a","kind":"resident","measured":5},
+            {"name":"big","kind":"resident","measured":9},{"name":"x","kind":"exclusive"},
+            {"name":"u","kind":"zzz"},{"name":"bu","kind":"burst"},{"name":"el","kind":"elastic"}]}"#,
+        );
+        let names: Vec<&str> = s.tenants.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["el", "bu", "big", "a", "b", "x", "u"]);
     }
 
     #[test]
@@ -123,8 +145,8 @@ mod tests {
         let s = live(FIXTURE);
         assert_eq!(s.tenants[0].kv_limit, Some(2_040_109_465));
         assert_eq!(s.tenants[0].expires_at, None);
-        assert_eq!(s.tenants[1].kv_limit, None);
-        assert_eq!(s.tenants[2].expires_at, Some(1_764_681_310.0));
+        assert_eq!(s.tenants[2].kv_limit, None);
+        assert_eq!(s.tenants[1].expires_at, Some(1_764_681_310.0));
     }
 
     #[test]
