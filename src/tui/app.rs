@@ -601,7 +601,7 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         assert_eq!(pids(&app), [10]);
         press(&mut app, KeyCode::Esc);
-        assert!(app.filter.is_empty());
+        assert_eq!(app.filter, "");
         assert_eq!(pids(&app), [11, 10]);
         press(&mut app, KeyCode::Char('/'));
         press(&mut app, KeyCode::Char('1'));
