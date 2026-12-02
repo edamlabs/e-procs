@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1] - 2026-12-02
+
+- **Changelog fleet migration (`TODO_open` 6, `TODO_fragments` 11)**: Removed legacy `.changelog.d/README.md`, updated `prek.toml` `changelog` hook prompt to `taxis changelog path`, and updated `Makefile` `fold` target to read `.ergon/changelog/*.md`. Verified `make check` (`31` tests, `clippy`, `cargo deny` green).
+- fix(arbiter): the view refused every state.json with a planned action (`invalid type: null, expected f64`): e-arbiter
+  writes `"at": null` on `plan` entries (not yet carried out), the fixture had none. `Step.at` is optional; a real
+  state.json written by e-arbiter 0.1.3 is now a test fixture, so the daemon's own output is the contract.
+
 ## [0.3.0] - 2026-12-02
 
 - **Arbiter view**: a third view beside processes and compose (`⇥` cycles them) showing the GPU arbiter live: a memory bar per card (tenants by kind, foreign, margin, free), a tenant table (kind, phase, used, request, KV used/limit, needs, session time left), the plan and the recent actions. Source: the daemon's `state.json` (`$ARBITER_STATE_FILE`, else `~/.config/compose/data/arbiter/state.json`, `~/.local/state/e-arbiter/state.json`), stat'd on the existing 2 s tick and parsed only when its mtime changes; missing file, unknown `version` and a file older than 10 s are said, not guessed. `u` admits a tenant through `docker exec -d e-arbiter arbiter run <name>`, `x` stops, `r` restarts, `l` shows logs — each destructive one after `y`.

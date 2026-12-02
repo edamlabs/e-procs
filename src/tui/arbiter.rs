@@ -247,7 +247,7 @@ fn foot(frame: &mut Frame, area: Rect, state: &ArbiterState, now: f64) {
             .iter()
             .rev()
             .take(rows)
-            .map(|s| line(s, Some(ago(s.at, now))))
+            .map(|s| line(s, s.at.map(|at| ago(at, now))))
             .collect(),
         "no actions yet",
     );
