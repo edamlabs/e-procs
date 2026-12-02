@@ -308,7 +308,6 @@ dependencies = [
 name = "e-procs"
 version = "0.2.0"
 dependencies = [
- "anyhow",
  "procfs",
  "ratatui",
  "rustix",

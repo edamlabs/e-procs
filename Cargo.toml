@@ -15,7 +15,6 @@ name = "procs"
 path = "src/main.rs"
 
 [dependencies]
-anyhow = "1.0.104"
 procfs = { version = "0.18.0", default-features = false }
 ratatui = "0.30.2"
 rustix = { version = "1.1.6", features = ["process"] }
