@@ -4,7 +4,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 use ratatui::layout::{Position, Rect};
 use ratatui::widgets::TableState;
 
-use crate::model::{Container, Detail, Kind, Proc};
+use crate::model::{Container, Detail, Kind, Proc, Reading, Tenant};
 use crate::providers::docker::Action;
 use crate::providers::signal::Sig;
 
@@ -16,6 +16,7 @@ const HISTORY: usize = 120;
 pub enum Tab {
     Procs,
     Compose,
+    Arbiter,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -55,6 +56,8 @@ pub enum Effect {
     Quit,
     Signal(i32, Sig),
     Docker(String, Action),
+    /// Admit a tenant through the arbiter container.
+    Admit(String),
     Logs(String, String),
     Watch(Option<i32>),
 }
@@ -77,6 +80,7 @@ pub struct Logs {
 pub struct Areas {
     pub procs: Rect,
     pub compose: Rect,
+    pub arbiter: Rect,
     pub kinds: Rect,
     pub table: Rect,
 }
@@ -93,6 +97,8 @@ pub struct App {
     pub table: TableState,
     pub compose: Result<Vec<Container>, String>,
     pub boxes: TableState,
+    pub arbiter: Option<Reading>,
+    pub tenants: TableState,
     pub detail: Option<Detail>,
     pub open: bool,
     pub history: VecDeque<u64>,
@@ -117,6 +123,8 @@ impl App {
             table: TableState::default().with_selected(Some(0)),
             compose: Ok(Vec::new()),
             boxes: TableState::default().with_selected(Some(0)),
+            arbiter: None,
+            tenants: TableState::default().with_selected(Some(0)),
             detail: None,
             open: false,
             history: VecDeque::with_capacity(HISTORY),
@@ -124,6 +132,13 @@ impl App {
             logs: None,
             status: String::new(),
             areas: Areas::default(),
+        }
+    }
+
+    fn common_tenants(reading: Option<&Reading>) -> usize {
+        match reading {
+            Some(Reading::Live { state, .. }) => state.tenants.len(),
+            _ => 0,
         }
     }
 
@@ -271,6 +286,34 @@ impl App {
         Effect::None
     }
 
+    fn key_arbiter(&mut self, code: KeyCode) -> Effect {
+        let Some(t) = self.tenant().cloned() else {
+            return self.common_move(code, Tab::Arbiter);
+        };
+        // The tenant's container by compose service or name; a tenant with none is addressed by its own name.
+        let target = self
+            .compose
+            .as_ref()
+            .ok()
+            .and_then(|all| {
+                all.iter()
+                    .find(|c| c.service.as_deref() == Some(&t.name) || c.name == t.name)
+            })
+            .map_or_else(|| t.name.clone(), |c| c.id.clone());
+        let ask = |verb: &str, effect: Effect| Pending {
+            label: format!("{verb} {}?", t.name),
+            effect,
+        };
+        match code {
+            KeyCode::Char('u') => self.pending = Some(ask("admit through the arbiter", Effect::Admit(t.name.clone()))),
+            KeyCode::Char('x') => self.pending = Some(ask("stop", Effect::Docker(target, Action::Stop))),
+            KeyCode::Char('r') => self.pending = Some(ask("restart", Effect::Docker(target, Action::Restart))),
+            KeyCode::Char('l') => return Effect::Logs(target, t.name),
+            other => return self.common_move(other, Tab::Arbiter),
+        }
+        Effect::None
+    }
+
     fn key_typing(&mut self, code: KeyCode) -> Effect {
         match code {
             KeyCode::Char(c) => self.filter.push(c),
@@ -305,6 +348,7 @@ impl App {
         let (state, len) = match tab {
             Tab::Procs => (&mut self.table, self.rows.len()),
             Tab::Compose => (&mut self.boxes, self.compose.as_ref().map_or(0, Vec::len)),
+            Tab::Arbiter => (&mut self.tenants, Self::common_tenants(self.arbiter.as_ref())),
         };
         let last = len.saturating_sub(1);
         let at = state.selected().unwrap_or(0);
@@ -331,12 +375,14 @@ impl App {
         let Areas {
             procs,
             compose,
+            arbiter,
             kinds,
             table,
         } = self.areas;
         match () {
             () if procs.contains(at) => self.tab = Tab::Procs,
             () if compose.contains(at) => self.tab = Tab::Compose,
+            () if arbiter.contains(at) => self.tab = Tab::Arbiter,
             () if kinds.contains(at) => {
                 // Inside the border: one line per kind, compose, a blank one, then the ports toggle.
                 let code = match at.y.saturating_sub(kinds.y + 1) {
@@ -346,7 +392,7 @@ impl App {
                 };
                 return match self.tab {
                     Tab::Procs => self.key_procs(code),
-                    Tab::Compose => self.key_compose(code),
+                    Tab::Compose | Tab::Arbiter => self.key_compose(code),
                 };
             }
             // Inside the border, under the header row.
@@ -362,6 +408,7 @@ impl App {
         let (state, len) = match self.tab {
             Tab::Procs => (&mut self.table, self.rows.len()),
             Tab::Compose => (&mut self.boxes, self.compose.as_ref().map_or(0, Vec::len)),
+            Tab::Arbiter => (&mut self.tenants, Self::common_tenants(self.arbiter.as_ref())),
         };
         let row = state.offset() + line;
         match (row < len, state.selected() == Some(row), self.tab) {
@@ -397,6 +444,21 @@ impl App {
             .as_ref()
             .ok()
             .and_then(|all| self.boxes.selected().and_then(|i| all.get(i)))
+    }
+
+    /// The tenant the arbiter table has selected.
+    #[must_use]
+    pub fn tenant(&self) -> Option<&Tenant> {
+        match &self.arbiter {
+            Some(Reading::Live { state, .. }) => self.tenants.selected().and_then(|i| state.tenants.get(i)),
+            _ => None,
+        }
+    }
+
+    pub fn update_arbiter(&mut self, reading: Reading) {
+        self.arbiter = Some(reading);
+        let last = Self::common_tenants(self.arbiter.as_ref()).saturating_sub(1);
+        self.tenants.select(self.tenants.selected().map(|i| i.min(last)));
     }
 
     /// How many processes of each kind the snapshot holds, in `Kind::ALL` order.
@@ -474,13 +536,15 @@ impl App {
             (KeyCode::Tab, _) => {
                 self.tab = match self.tab {
                     Tab::Procs => Tab::Compose,
-                    Tab::Compose => Tab::Procs,
+                    Tab::Compose => Tab::Arbiter,
+                    Tab::Arbiter => Tab::Procs,
                 };
                 Effect::None
             }
             (code, _) => match self.tab {
                 Tab::Procs => self.key_procs(code),
                 Tab::Compose => self.key_compose(code),
+                Tab::Arbiter => self.key_arbiter(code),
             },
         }
     }
@@ -678,6 +742,7 @@ mod tests {
         app.areas = Areas {
             procs: Rect::new(7, 0, 11, 1),
             compose: Rect::new(19, 0, 9, 1),
+            arbiter: Rect::new(29, 0, 9, 1),
             kinds: Rect::new(0, 1, 24, 28),
             table: Rect::new(24, 1, 96, 28),
         };

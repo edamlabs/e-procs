@@ -1,3 +1,4 @@
+use serde::Deserialize;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -103,4 +104,148 @@ pub struct Container {
     pub state: String,
     pub status: String,
     pub ports: String,
+}
+
+// ##### ARBITER #####
+
+/// How a tenant uses its card, as e-arbiter names it; a word this build does not know is `Unknown`, never a failure.
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum TenantKind {
+    Elastic,
+    Resident,
+    Burst,
+    Exclusive,
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+
+impl TenantKind {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Elastic => "elastic",
+            Self::Resident => "resident",
+            Self::Burst => "burst",
+            Self::Exclusive => "exclusive",
+            Self::Unknown => "?",
+        }
+    }
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    Awake,
+    Asleep,
+    Stopped,
+    Pending,
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+
+impl Phase {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Awake => "awake",
+            Self::Asleep => "asleep",
+            Self::Stopped => "stopped",
+            Self::Pending => "pending",
+            Self::Unknown => "?",
+        }
+    }
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum StepKind {
+    SetLimit,
+    Sleep,
+    Wake,
+    Start,
+    Hold,
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+
+impl StepKind {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::SetLimit => "set_limit",
+            Self::Sleep => "sleep",
+            Self::Wake => "wake",
+            Self::Start => "start",
+            Self::Hold => "hold",
+            Self::Unknown => "?",
+        }
+    }
+}
+
+/// One card. Bytes; `used` is the driver's figure, `foreign` memory no tenant owns.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Device {
+    pub index: u32,
+    pub total: u64,
+    pub used: u64,
+    pub margin: u64,
+    pub foreign: u64,
+}
+
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Tenant {
+    pub name: String,
+    pub kind: TenantKind,
+    pub gpu: u32,
+    pub phase: Phase,
+    pub request: u64,
+    pub priority: i64,
+    pub yields: Option<String>,
+    pub needs: Vec<String>,
+    pub measured: u64,
+    pub kv_charged: u64,
+    pub kv_limit: Option<u64>,
+    /// Sablier session expiry, unix seconds.
+    pub expires_at: Option<f64>,
+}
+
+/// A planned action (`plan`) or one already taken (`recent`, with its `at`).
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Step {
+    pub at: f64,
+    pub kind: StepKind,
+    pub tenant: String,
+    pub detail: String,
+}
+
+/// The arbiter's state file, version 1; fields this build does not know are ignored.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ArbiterState {
+    pub version: u32,
+    pub at: f64,
+    pub lead: bool,
+    pub devices: Vec<Device>,
+    pub tenants: Vec<Tenant>,
+    pub plan: Vec<Step>,
+    pub recent: Vec<Step>,
+}
+
+/// What the state file said the last time it changed.
+#[derive(Clone, Debug)]
+pub enum Reading {
+    Missing(PathBuf),
+    Broken(String),
+    /// `seen` is the file's mtime in unix seconds: the staleness clock.
+    Live {
+        state: Box<ArbiterState>,
+        seen: f64,
+    },
 }

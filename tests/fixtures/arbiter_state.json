@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "at": 1764681000.5,
+  "lead": true,
+  "future_top_level": {"ignored": true},
+  "devices": [
+    {"index": 0, "total": 25757220864, "used": 22700000000, "margin": 536870912, "foreign": 1395864371, "temp": 61},
+    {"index": 1, "total": 12884901888, "used": 0, "margin": 268435456, "foreign": 0}
+  ],
+  "tenants": [
+    {"name": "vllm", "kind": "elastic", "gpu": 0, "phase": "awake", "request": 20401094656, "priority": 0,
+     "yields": "kvcached", "needs": [], "measured": 19100000000, "kv_charged": 100000000, "kv_limit": 2040109465,
+     "expires_at": null, "new_field": 1},
+    {"name": "comfy", "kind": "resident", "gpu": 0, "phase": "asleep", "request": 4000000000, "priority": 1,
+     "yields": null, "needs": [], "measured": 1500000000, "kv_charged": 0, "kv_limit": null, "expires_at": null},
+    {"name": "whisper", "kind": "burst", "gpu": 0, "phase": "awake", "request": 1000000000, "priority": 2,
+     "yields": null, "needs": ["vllm"], "measured": 900000000, "kv_charged": 0, "kv_limit": null,
+     "expires_at": 1764681310.0},
+    {"name": "llama", "kind": "exclusive", "gpu": 1, "phase": "stopped", "request": 10000000000, "priority": 3,
+     "yields": null, "needs": ["whisper", "comfy"], "measured": 0, "kv_charged": 0, "kv_limit": null,
+     "expires_at": null}
+  ],
+  "plan": [{"kind": "set_limit", "tenant": "vllm", "detail": "limit=1.9GiB"}],
+  "recent": [
+    {"at": 1764680990.1, "kind": "sleep", "tenant": "comfy", "detail": ""},
+    {"at": 1764680995.0, "kind": "wake", "tenant": "whisper", "detail": "session 5m"}
+  ]
+}
