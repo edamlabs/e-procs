@@ -14,7 +14,8 @@ use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind};
 use ratatui::crossterm::execute;
 
-use crate::model::{Container, Detail, Proc};
+use crate::model::{Container, Detail, Proc, Reading};
+use crate::providers::arbiter::ArbiterDriver;
 use crate::providers::docker::DockerDriver;
 use crate::providers::gpu::GpuDriver;
 use crate::providers::signal::SignalDriver;
@@ -38,6 +39,8 @@ enum Ask {
 /// From the collector and the action workers to the UI.
 enum Update {
     Snapshot(Vec<Proc>, Result<Vec<Container>, String>, Option<Detail>),
+    /// The arbiter's state file changed; sent only then.
+    Arbiter(Reading),
     Done(String),
     Logs(String, String),
 }
@@ -48,12 +51,16 @@ enum Update {
 fn collect(asks: &Receiver<Ask>, updates: &Sender<Update>) {
     let mut system = SystemDriver::new();
     let mut watch = None;
+    let mut arbiter = ArbiterDriver::new();
     system.run(&HashMap::new());
     thread::sleep(WARMUP);
     loop {
         let procs = system.run(&GpuDriver::run());
         let snapshot = Update::Snapshot(procs, DockerDriver::run(), watch.map(SystemDriver::detail));
         if updates.send(snapshot).is_err() {
+            return;
+        }
+        if arbiter.run().is_some_and(|r| updates.send(Update::Arbiter(r)).is_err()) {
             return;
         }
         match asks.recv_timeout(REFRESH) {
@@ -78,6 +85,10 @@ fn act(effect: Effect, asks: &Sender<Ask>, updates: &Sender<Update>) {
                 DockerDriver::act(&id, action)
                     .map_or_else(|e| format!("{action:?} failed: {e}"), |()| format!("{action:?} {id}")),
             ),
+            Effect::Admit(name) => Update::Done(DockerDriver::admit(&name).map_or_else(
+                |e| format!("admit failed: {e}"),
+                |()| format!("admit {name} through the arbiter"),
+            )),
             Effect::Logs(id, name) => Update::Logs(name, DockerDriver::logs(&id).unwrap_or_else(|e| e)),
             Effect::None | Effect::Quit | Effect::Watch(_) => return,
         };
@@ -99,6 +110,7 @@ fn run(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         for update in up_rx.try_iter() {
             match update {
                 Update::Snapshot(procs, compose, detail) => app.update(procs, compose, detail),
+                Update::Arbiter(reading) => app.update_arbiter(reading),
                 Update::Done(status) => app.status = status,
                 Update::Logs(title, text) => {
                     let lines: Vec<String> = text.lines().map(str::to_owned).collect();

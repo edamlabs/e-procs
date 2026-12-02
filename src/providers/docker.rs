@@ -7,6 +7,8 @@ use crate::model::Container;
 const PROJECT: &str = "com.docker.compose.project";
 const SERVICE: &str = "com.docker.compose.service";
 const LOG_TAIL: &str = "300";
+/// The arbiter's own container: it makes room on the card before a tenant starts.
+const ARBITER: &str = "e-arbiter";
 
 /// A compose action on one container.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -96,6 +98,14 @@ impl DockerDriver {
     /// The daemon refused the action.
     pub fn act(id: &str, action: Action) -> Result<(), String> {
         Self::common_docker(&[action.verb(), id]).map(|_| ())
+    }
+
+    /// Admits a tenant through the arbiter, never by a plain `docker start`: the arbiter frees the card first.
+    ///
+    /// # Errors
+    /// The arbiter container is down or refused the tenant.
+    pub fn admit(name: &str) -> Result<(), String> {
+        Self::common_docker(&["exec", "-d", ARBITER, "arbiter", "run", name]).map(|_| ())
     }
 
     /// The last lines a container wrote, stdout and stderr together.

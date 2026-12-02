@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] - 2026-12-02
+
+- **Arbiter view**: a third view beside processes and compose (`⇥` cycles them) showing the GPU arbiter live: a memory bar per card (tenants by kind, foreign, margin, free), a tenant table (kind, phase, used, request, KV used/limit, needs, session time left), the plan and the recent actions. Source: the daemon's `state.json` (`$ARBITER_STATE_FILE`, else `~/.config/compose/data/arbiter/state.json`, `~/.local/state/e-arbiter/state.json`), stat'd on the existing 2 s tick and parsed only when its mtime changes; missing file, unknown `version` and a file older than 10 s are said, not guessed. `u` admits a tenant through `docker exec -d e-arbiter arbiter run <name>`, `x` stops, `r` restarts, `l` shows logs — each destructive one after `y`.
+- Evidence: lint, tests and deny green; unit tests for parsing (fixture, unknown fields and enum words, unknown version, null `kv_limit`/`expires_at`), `mm:ss` formatting, bar arithmetic (cells always sum to the bar, over-commit clipped) and a `TestBackend` render at 120 and 80 columns.
+- fix(release): `dist plan` failed on main since Renovate bumped `runs-on` to ubuntu-26.04 in the generated
+  release.yml (56be11b); the runner now lives in `dist-workspace.toml` (`[dist.github-custom-runners]`), `dist generate
+  --check` passes, and Renovate ignores release.yml (dist writes it).
+
 ## [0.2.0] - 2026-11-19
 
 - Compose joins the kinds menu as `9 compose`, in its own colour (light red, also on the compose tab and table border): `9` or a click opens it and closes it; `1`–`8` from compose go back showing that kind, never hiding it. The kinds pane stays beside the compose table; the ports toggle moved one line down.

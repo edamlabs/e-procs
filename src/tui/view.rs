@@ -1,3 +1,5 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
@@ -6,21 +8,23 @@ use ratatui::widgets::{Block, Cell, Clear, Paragraph, Row, Sparkline, Table, Wra
 
 use crate::model::{Kind, Port, Proc, Proto};
 use crate::tui::app::{App, Tab};
+use crate::tui::arbiter;
 
-const SELECTED: Style = Style::new().bg(Color::DarkGray).add_modifier(Modifier::BOLD);
-const MARK: &str = "▶ ";
+pub const SELECTED: Style = Style::new().bg(Color::DarkGray).add_modifier(Modifier::BOLD);
+pub const MARK: &str = "▶ ";
 /// Compose is not a kind of process but sits in the same menu: its own colour sets it apart.
 const COMPOSE: Color = Color::LightRed;
 /// Under this width the kinds pane gives its columns to the table and folds into the table title.
 const NARROW: u16 = 100;
 const KEYS_PROCS: &str = " ↑↓ move · 1-8 kind · 9 compose · a all · m mine · p ports · / filter · esc clear · s sort · ⏎ detail · t term · K kill · ⇥ compose · q quit ";
+const KEYS_ARBITER: &str = " ↑↓ move · u admit via arbiter · x stop · r restart · l logs · ⇥ procs · q quit ";
 const KEYS_COMPOSE: &str =
     " ↑↓ move · 9 processes · 1-8 a kind · x stop · u start · r restart · l logs · ⇥ procs · q quit ";
 
 // ##### FORMAT #####
 
 #[allow(clippy::cast_precision_loss)]
-fn bytes(n: u64) -> String {
+pub fn bytes(n: u64) -> String {
     const UNITS: [&str; 5] = ["B", "K", "M", "G", "T"];
     let exp = (0..UNITS.len()).rev().find(|&e| n >= 1u64 << (10 * e)).unwrap_or(0);
     let value = n as f64 / (1u64 << (10 * exp)) as f64;
@@ -280,12 +284,20 @@ fn popup(frame: &mut Frame, area: Rect, title: &str, body: Paragraph) {
 
 // ##### ROOT #####
 
+/// Unix seconds, for the arbiter's countdowns and staleness.
+fn now() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64())
+}
+
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let [head, body, foot] =
         Layout::vertical([Constraint::Length(1), Constraint::Min(0), Constraint::Length(1)]).areas(frame.area());
     let tab = |t: Tab, label: &'static str| match (app.tab == t, t) {
         (true, Tab::Compose) => Span::raw(label).reversed().bold().fg(COMPOSE),
         (true, Tab::Procs) => Span::raw(label).reversed().bold(),
+        (true, Tab::Arbiter) => Span::raw(label).reversed().bold().fg(arbiter::TINT),
         (false, _) => Span::raw(label).dim(),
     };
     let labels = [
@@ -293,17 +305,21 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         tab(Tab::Procs, " processes "),
         Span::raw(" "),
         tab(Tab::Compose, " compose "),
+        Span::raw(" "),
+        tab(Tab::Arbiter, " arbiter "),
     ];
     // Each tab's clickable span, left to right after the title.
     let spans = labels.each_ref().map(|s| u16::try_from(s.width()).unwrap_or(0));
     let at = |i: usize| Rect::new(head.x + spans[..i].iter().sum::<u16>(), head.y, spans[i], 1);
     app.areas.procs = at(1);
     app.areas.compose = at(3);
+    app.areas.arbiter = at(5);
     frame.render_widget(Line::from(labels.to_vec()), head);
     app.areas.kinds = Rect::default();
     // One menu for both views: the kinds pane stays beside compose too.
     let narrow = body.width < NARROW;
-    let main = if narrow {
+    // The arbiter view has no kinds: it takes the whole body.
+    let main = if narrow || app.tab == Tab::Arbiter {
         body
     } else {
         let [side, main] = Layout::horizontal([Constraint::Length(24), Constraint::Min(0)]).areas(body);
@@ -323,10 +339,12 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             }
         }
         Tab::Compose => compose(frame, main, app),
+        Tab::Arbiter => arbiter::draw(frame, main, app, now()),
     }
     let keys = match app.tab {
         Tab::Procs => KEYS_PROCS,
         Tab::Compose => KEYS_COMPOSE,
+        Tab::Arbiter => KEYS_ARBITER,
     };
     let foot_line = match (&app.pending, app.status.is_empty()) {
         (Some(p), _) => Line::raw(format!(" {}  y confirm · any key cancel ", p.label))
