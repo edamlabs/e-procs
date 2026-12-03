@@ -148,7 +148,7 @@ impl App {
 
     fn common_matches(&self, p: &Proc) -> bool {
         let needle = self.filter.to_lowercase();
-        // A number is a pid or a port, never a substring: it would match every argv that mentions it.
+        // ### A number is a pid or a port, never a substring: it would match every argv that mentions it.
         let text = match needle.parse::<u32>() {
             Ok(n) => {
                 u32::try_from(p.pid).is_ok_and(|pid| pid == n)
@@ -171,7 +171,7 @@ impl App {
             .filter(|&i| self.common_matches(&self.procs[i]))
             .collect();
         let procs = &self.procs;
-        // Ties fall back to the pid: a snapshot comes in hash order, and equal keys must not reshuffle per refresh.
+        // ### Ties fall back to the pid: a snapshot comes in hash order, and equal keys must not reshuffle per refresh.
         match self.sort {
             Sort::Cpu => rows.sort_by(|&a, &b| {
                 procs[b]
@@ -252,7 +252,7 @@ impl App {
     }
 
     fn key_compose(&mut self, code: KeyCode) -> Effect {
-        // The kinds menu stays live here: `9` goes back, a kind goes back showing that kind.
+        // ### The kinds menu stays live here: `9` goes back, a kind goes back showing that kind.
         match code {
             KeyCode::Char('9') => {
                 self.tab = Tab::Procs;
@@ -290,7 +290,7 @@ impl App {
         let Some(t) = self.tenant().cloned() else {
             return self.common_move(code, Tab::Arbiter);
         };
-        // The tenant's container by compose service or name; a tenant with none is addressed by its own name.
+        // ### The tenant's container by compose service or name; a tenant with none is addressed by its own name.
         let target = self
             .compose
             .as_ref()
@@ -384,7 +384,7 @@ impl App {
             () if compose.contains(at) => self.tab = Tab::Compose,
             () if arbiter.contains(at) => self.tab = Tab::Arbiter,
             () if kinds.contains(at) => {
-                // Inside the border: one line per kind, compose, a blank one, then the ports toggle.
+                // ### Inside the border: one line per kind, compose, a blank one, then the ports toggle.
                 let code = match at.y.saturating_sub(kinds.y + 1) {
                     line @ 0..=8 => KeyCode::Char(char::from(b'1' + u8::try_from(line).unwrap_or(0))),
                     10 if self.tab == Tab::Procs => KeyCode::Char('p'),
@@ -395,7 +395,7 @@ impl App {
                     Tab::Compose | Tab::Arbiter => self.key_compose(code),
                 };
             }
-            // Inside the border, under the header row.
+            // ### Inside the border, under the header row.
             () if table.contains(at) && at.y >= table.y + 2 => {
                 return self.mouse_click_row(usize::from(at.y - table.y - 2));
             }
@@ -413,7 +413,7 @@ impl App {
         let row = state.offset() + line;
         match (row < len, state.selected() == Some(row), self.tab) {
             (false, ..) => Effect::None,
-            // A second click on the selected process opens or closes its detail, as Enter does.
+            // ### A second click on the selected process opens or closes its detail, as Enter does.
             (true, true, Tab::Procs) => self.key_procs(KeyCode::Enter),
             (true, _, tab) => {
                 state.select(Some(row));
@@ -478,7 +478,7 @@ impl App {
         let cpu = self.detail_proc().map(|p| p.cpu);
         self.detail = detail;
         if let Some(c) = cpu {
-            // A sparkline wants integers: CPU is kept in tenths of a percent.
+            // ### A sparkline wants integers: CPU is kept in tenths of a percent.
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             self.history.push_back((c * 10.0) as u64);
             (self.history.len() > HISTORY).then(|| self.history.pop_front());
@@ -773,7 +773,7 @@ mod tests {
     #[test]
     fn test_mouse_click_selects_row_then_opens_detail() {
         let mut app = framed();
-        // Row 2 of the table sits under its border and header: y = 1 + 2 + 2.
+        // ### Row 2 of the table sits under its border and header: y = 1 + 2 + 2.
         let third = app.rows.get(2).map(|&i| app.procs[i].pid);
         assert_ne!(app.selected().map(|p| p.pid), third);
         assert_eq!(click(&mut app, 40, 5), Effect::None);
@@ -793,7 +793,7 @@ mod tests {
     #[test]
     fn test_mouse_click_kind_toggles_it() {
         let mut app = framed();
-        // Kind 3 (terminal) is the third line inside the border.
+        // ### Kind 3 (terminal) is the third line inside the border.
         click(&mut app, 5, 4);
         assert!(!app.kinds[2]);
         assert!(!pids(&app).contains(&10));
@@ -829,7 +829,7 @@ mod tests {
     fn test_key_kind_in_compose_shows_that_kind_never_hides_it() {
         let mut app = loaded();
         press(&mut app, KeyCode::Char('9'));
-        // Kind 3 (terminal) is on in the mine set, kind 7 (system) is off.
+        // ### Kind 3 (terminal) is on in the mine set, kind 7 (system) is off.
         press(&mut app, KeyCode::Char('3'));
         assert_eq!(app.tab, Tab::Procs);
         assert!(app.kinds[2]);
@@ -842,7 +842,7 @@ mod tests {
     #[test]
     fn test_mouse_click_compose_line_switches_view() {
         let mut app = framed();
-        // Compose is the ninth line inside the kinds border: y = 1 + 1 + 8.
+        // ### Compose is the ninth line inside the kinds border: y = 1 + 1 + 8.
         click(&mut app, 5, 10);
         assert_eq!(app.tab, Tab::Compose);
         click(&mut app, 5, 10);

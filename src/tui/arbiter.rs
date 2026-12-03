@@ -101,14 +101,14 @@ fn kv(t: &Tenant) -> String {
 /// One card: its bar (tenants by kind, foreign, margin, free) and a legend with the figures.
 fn card(d: &Device, tenants: &[Tenant], width: usize) -> [Line<'static>; 2] {
     let mut mine: Vec<&Tenant> = tenants.iter().filter(|t| t.gpu == d.index).collect();
-    // Biggest holder first: the bar and the legend read in the same order, and a cut line loses the smallest.
+    // ### Biggest holder first: the bar and the legend read in the same order, and a cut line loses the smallest.
     mine.sort_by_key(|t| std::cmp::Reverse(t.measured));
     let parts: Vec<u64> = mine.iter().map(|t| t.measured).chain([d.foreign, d.margin]).collect();
     let label = format!("GPU{} ", d.index);
     let wide = width.saturating_sub(label.len());
     let bar = cells(d.total, &parts, wide);
     let used: u64 = parts.iter().sum();
-    // Tenants alternate two glyphs so neighbours of one kind stay apart.
+    // ### Tenants alternate two glyphs so neighbours of one kind stay apart.
     let glyph = |i: usize| if i.is_multiple_of(2) { "█" } else { "▓" };
     let mut spans = vec![Span::raw(label.clone()).bold()];
     let look = |i: usize| -> (Style, &'static str) {
@@ -355,9 +355,9 @@ mod tests {
     #[test]
     fn test_cells_round_cumulatively_and_clamp_overcommit() {
         assert_eq!(cells(100, &[50, 25], 40), [20, 10, 10]);
-        // Three thirds in ten cells: edges at 3, 7, 10, never 3+3+3.
+        // ### Three thirds in ten cells: edges at 3, 7, 10, never 3+3+3.
         assert_eq!(cells(3, &[1, 1, 1], 10), [3, 4, 3, 0]);
-        // Parts past the card are clipped: the second gets what is left, free none.
+        // ### Parts past the card are clipped: the second gets what is left, free none.
         assert_eq!(cells(100, &[60, 60], 40), [24, 16, 0]);
         assert_eq!(cells(0, &[5], 8), [0, 8]);
     }

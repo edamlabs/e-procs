@@ -9,11 +9,12 @@ CYAN  := \033[0;36m
 GRAY  := \033[0;90m
 
 SHELL := bash
+LAW_VERSION ?= 0.6.0
 .DEFAULT_GOAL := help
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install fmt lint test deny check build run install-bin fold release clean
+.PHONY: help install fmt lint law test deny check build run install-bin fold release clean
 
 help:
 	@printf "$(BOLD)$(CYAN)$$(cargo pkgid 2>/dev/null | sed 's|.*/||; s|#.*||')$(RESET) $(GRAY)· cargo · rustfmt · clippy · cargo-deny · prek$(RESET)\n\n"
@@ -31,13 +32,16 @@ lint: ## rustfmt check and clippy with the house lints
 	@cargo fmt --all -- --check
 	@cargo clippy --all-targets --all-features --locked -- $(LINTS)
 
+law: ## e-law: the house law over the crate
+	@uvx --from "e-law[python]==$(LAW_VERSION)" law check
+
 test: ## every test
 	@cargo test --all-targets --all-features --locked $(ARGS)
 
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check
 
-check: lint test deny ## the full gate, as CI runs it
+check: lint law test deny ## the full gate, as CI runs it
 
 build: ## release build
 	@cargo build --release --locked

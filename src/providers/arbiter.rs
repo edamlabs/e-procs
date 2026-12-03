@@ -76,7 +76,7 @@ impl ArbiterDriver {
             Ok(_) => serde_json::from_str::<ArbiterState>(text).map_or_else(
                 |e| Reading::Broken(format!("state.json: {e}")),
                 |mut state| {
-                    // The table's order is the state's: the selection indexes it.
+                    // ### The table's order is the state's: the selection indexes it.
                     state.tenants.sort_by(|a, b| {
                         (a.kind.rank(), std::cmp::Reverse(a.measured), &a.name).cmp(&(
                             b.kind.rank(),

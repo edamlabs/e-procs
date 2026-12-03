@@ -78,7 +78,7 @@ impl SystemDriver {
     fn run_raw(&self, process: &Process) -> Option<Raw> {
         let stat = process.stat().ok()?;
         let uid = process.uid().ok()?;
-        // Another user's fds are unreadable without privilege: their ports stay unknown.
+        // ### Another user's fds are unreadable without privilege: their ports stay unknown.
         let inodes = (uid == self.me)
             .then(|| process.fd().ok())
             .flatten()

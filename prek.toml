@@ -4,6 +4,7 @@ repo = "local"
 hooks = [
     { id = "fmt", name = "rustfmt", entry = "cargo fmt --all -- --check", language = "system", types = ["rust"], pass_filenames = false },
     { id = "clippy", name = "clippy with the house lints", entry = "make lint", language = "system", types = ["rust"], pass_filenames = false },
+    { id = "law", name = "e-law", entry = "make -s law", language = "system", types_or = ["rust", "toml"], pass_filenames = false },
     { id = "test", name = "cargo test", entry = "make test", language = "system", types_or = ["rust", "toml"], pass_filenames = false },
     { id = "deny", name = "cargo deny", entry = "cargo deny check", language = "system", files = "^(Cargo\\.(toml|lock)|deny\\.toml)$", pass_filenames = false },
     { id = "changelog", name = "CHANGELOG.md is written by the fold", entry = "sh -c 'git diff --cached --quiet -- CHANGELOG.md || [ \"$CHANGELOG_FOLD\" = 1 ] || { echo \"CHANGELOG.md is written only by a release. Record your change in the branch fragment: taxis changelog path\" >&2; exit 1; }'", language = "system", always_run = true, pass_filenames = false },
