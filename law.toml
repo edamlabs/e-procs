@@ -1,0 +1,2 @@
+catalog = ["rust/eager"]
+roots = ["src", "tests"]

@@ -112,7 +112,7 @@ fn kinds(frame: &mut Frame, area: Rect, app: &App) {
 }
 
 fn procs(frame: &mut Frame, area: Rect, app: &mut App, narrow: bool) {
-    // VRAM earns its column only on a machine where some process holds GPU memory.
+    // ### VRAM earns its column only on a machine where some process holds GPU memory.
     let gpu = app.procs.iter().any(|p| p.vram.is_some());
     let rows = app.rows.iter().map(|&i| {
         let p = &app.procs[i];
@@ -308,7 +308,6 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Span::raw(" "),
         tab(Tab::Arbiter, " arbiter "),
     ];
-    // Each tab's clickable span, left to right after the title.
     let spans = labels.each_ref().map(|s| u16::try_from(s.width()).unwrap_or(0));
     let at = |i: usize| Rect::new(head.x + spans[..i].iter().sum::<u16>(), head.y, spans[i], 1);
     app.areas.procs = at(1);
@@ -316,9 +315,9 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     app.areas.arbiter = at(5);
     frame.render_widget(Line::from(labels.to_vec()), head);
     app.areas.kinds = Rect::default();
-    // One menu for both views: the kinds pane stays beside compose too.
+    // ### One menu for both views: the kinds pane stays beside compose too.
     let narrow = body.width < NARROW;
-    // The arbiter view has no kinds: it takes the whole body.
+    // ### The arbiter view has no kinds: it takes the whole body.
     let main = if narrow || app.tab == Tab::Arbiter {
         body
     } else {
